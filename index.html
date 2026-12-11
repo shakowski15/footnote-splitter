@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footnote row splitter</title>
+<meta name="claude:search" content="A small text tool that splits pasted text into numbered rows of a set character width for pasting into a footnote grid. You type or paste text in a box, adjust the line length, and copy a tab-separated table with sort codes, format codes marking lines after a paragraph break, and checkboxes filled in. Plain steel-grey utility layout with a live preview table, similar to a text wrapper or column formatter.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#23282d);--ink:light-dark(#111,#eef1f3);--mute:light-dark(#4a5560,#a3adb6);--line:light-dark(#b9c2ca,#3a4249);--red:#e8251a;--field:light-dark(#fff,#1c2024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+header .wrap{padding-block:22px 20px}
+header h1{font-size:clamp(28px,4vw,40px)}
+header p{margin:6px 0 0;color:var(--mute);max-width:68ch}
+</style>
+<header><div class="wrap">
+  <h1>Footnote row splitter</h1>
+  <p>Paste your text, set the line length, then copy the rows and paste them into the first Footnote grid row in CCH ProSystem fx (click column A of the first row, then Ctrl+V).</p>
+</div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;padding-block:24px}
+@media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}}
+label{font-weight:500;font-size:14px}
+textarea#src{width:100%;min-height:260px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--field);font-family:ui-monospace,Consolas,monospace;font-size:15px;line-height:1.5;resize:vertical}
+.ruler{font:13px ui-monospace,Consolas,monospace;color:var(--mute);margin-top:6px}
+aside{background:var(--panel);border-radius:8px;padding:18px;display:grid;gap:16px;align-content:start}
+aside .f{display:grid;gap:6px}
+aside input[type=number],aside input[type=text]{height:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--field);width:100%}
+aside .chk{display:flex;gap:10px;align-items:center;min-height:44px}
+aside .chk input{width:20px;height:20px;accent-color:var(--red)}
+aside small{color:var(--mute);font-size:13px;line-height:1.4}
+.big{display:flex;align-items:baseline;gap:8px}
+.big b{font:600 44px/1 "Inter Tight",sans-serif}
+.big span{color:var(--mute)}
+.btn{height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+#msg{font-size:14px;min-height:1.4em;color:var(--red);font-weight:500}
+</style>
+<div class="wrap main">
+  <div>
+    <label for="src">Footnote text</label>
+    <textarea id="src" spellcheck="true">The accompanying notes are an integral part of these financial statements. Revenue is recognized when control of goods or services transfers to the customer, in an amount reflecting the consideration expected to be received.
+
+Property and equipment are stated at cost less accumulated depreciation, computed on the straight-line method over estimated useful lives of three to seven years.</textarea>
+    <div class="ruler" id="ruler"></div>
+    <small style="color:var(--mute);font-size:13px">Sample text above — replace it with your own.</small>
+  </div>
+  <aside>
+    <div class="big"><b id="count">0</b><span>rows</span></div>
+    <div class="f">
+      <label for="len">Characters per line</label>
+      <input id="len" type="number" min="5" max="500" value="56">
+      <small>Default is 56. Your setting is remembered in this browser.</small>
+    </div>
+    <div class="chk"><input id="words" type="checkbox" checked><label for="words">Break at spaces (don't split words)</label></div>
+    <div class="btns">
+      <button class="btn" id="copy">Copy rows</button>
+      <button class="btn alt" id="reset">Reset to 56</button>
+    </div>
+    <div id="msg" role="status"></div>
+  </aside>
+</div>
+
+<style>
+.out{padding-bottom:40px}
+.out h2{font-size:24px;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--field)}
+th{background:var(--panel);font-weight:600;text-align:center;padding:6px 8px;border:1px solid var(--line);white-space:nowrap}
+td{border:1px solid var(--line);padding:4px 8px;text-align:center;white-space:nowrap}
+td.fn{text-align:left;font-family:ui-monospace,Consolas,monospace;white-space:pre;min-width:56ch}
+td.n{color:var(--mute);font-size:12px}
+tr.blank td{background:light-dark(#f1f3f5,#1f2428)}
+.box{display:inline-block;width:16px;height:16px;border:1.5px solid var(--ink);border-radius:3px;position:relative;vertical-align:middle}
+.box::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid var(--red);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+details{margin-top:16px}
+details textarea{width:100%;min-height:140px;font:13px ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--field)}
+</style>
+<section class="wrap out">
+  <h2>Rows to paste</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>A</th><th>B</th><th>Footnote</th><th>Amount</th><th>C</th><th>D</th><th>Chars</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <details>
+    <summary>Raw tab-separated text (copy manually if the button is blocked)</summary>
+    <textarea id="tsv" readonly></textarea>
+  </details>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const src=$('src'),len=$('len'),words=$('words');
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let rows=[];
+
+try{
+  const s=JSON.parse(localStorage.getItem('fnsplit')||'{}');
+  if(s.len)len.value=s.len;
+  if(typeof s.words==='boolean')words.checked=s.words;
+}catch(e){}
+
+function save(){try{localStorage.setItem('fnsplit',JSON.stringify({len:len.value,words:words.checked}))}catch(e){}}
+
+function wrap(line,max,byWord){
+  const out=[];
+  if(!byWord){for(let i=0;i<line.length;i+=max)out.push(line.slice(i,i+max).trimEnd());return out}
+  let cur='';
+  for(let w of line.split(/\s+/).filter(Boolean)){
+    while(w.length>max){
+      if(cur){out.push(cur);cur=''}
+      out.push(w.slice(0,max));w=w.slice(max);
+    }
+    if(!cur)cur=w;
+    else if(cur.length+1+w.length<=max)cur+=' '+w;
+    else{out.push(cur);cur=w}
+  }
+  if(cur)out.push(cur);
+  return out;
+}
+
+function build(){
+  const max=Math.max(5,parseInt(len.value,10)||56);
+  const lines=src.value.replace(/\r\n?/g,'\n').replace(/\s+$/,'').split('\n');
+  rows=[];
+  if(src.value.trim()){
+    let gap=false;
+    for(const l of lines){
+      if(!l.trim()){gap=true;continue}
+      wrap(l.trim(),max,words.checked).forEach((p,j)=>rows.push({t:p,c:gap&&j===0?'1':''}));
+      gap=false;
+    }
+  }
+  rows.forEach((r,i)=>r.a=i+1);
+  $('rows').innerHTML=rows.map(r=>`<tr class="${r.c?'blank':''}"><td>${r.a}</td><td></td><td class="fn">${esc(r.t)}</td><td></td><td>${r.c}</td><td><span class="box" aria-label="checked"></span></td><td class="n">${r.t.length}</td></tr>`).join('');
+  $('count').textContent=rows.length;
+  $('tsv').value=tsv();
+  let ru='';for(let i=1;i<=max;i++)ru+=i%10===0?String(i/10%10):(i%5===0?'+':'·');
+  $('ruler').textContent=ru+'  ← '+max+' characters';
+  save();
+}
+
+function tsv(){
+  return rows.map(r=>[r.a,'',r.t,'',r.c,'X'].join('\t')).join('\r\n');
+}
+
+async function copy(){
+  const text=tsv();
+  if(!rows.length){$('msg').textContent='Nothing to copy yet.';return}
+  let ok=false;
+  try{await navigator.clipboard.writeText(text);ok=true}catch(e){
+    try{const t=$('tsv');t.value=text;t.closest('details').open=true;t.select();ok=document.execCommand('copy')}catch(e2){}
+  }
+  $('msg').textContent=ok?`Copied ${rows.length} rows. Click column A of the first grid row and press Ctrl+V.`:'Copy was blocked — open the raw text below, select all and copy.';
+}
+
+src.addEventListener('input',build);
+len.addEventListener('input',build);
+words.addEventListener('change',build);
+$('copy').addEventListener('click',copy);
+$('reset').addEventListener('click',()=>{len.value=56;build()});
+build();
+}
+</script>
+</body>
+</html>
